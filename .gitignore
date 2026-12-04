@@ -4,3 +4,4 @@ build/
 PLAN.md
 TASKS.md
 SPIKE-RESULTS.md
+.held-event-hub/
