@@ -63,6 +63,11 @@ public enum DeviceMapper {
         return DeviceMap(mappings: mappings, missingRooms: missing, restrictedActiveRooms: restricted)
     }
 
+    public static func isSameName(_ deviceName: String, as roomName: String) -> Bool {
+        let room = normalize(roomName)
+        return normalize(deviceName) == room || strippingSonosSuffix(deviceName) == room
+    }
+
     private static func matchingRooms(named deviceName: String, in roomKeys: [(room: SonosRoom, key: String)]) -> [SonosRoom] {
         let exact = roomKeys.filter { $0.key == normalize(deviceName) }
         if !exact.isEmpty { return exact.map(\.room) }

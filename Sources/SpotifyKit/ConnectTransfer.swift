@@ -13,6 +13,7 @@ public enum ConnectTransferOutcome: Sendable, Equatable {
     case serverError(status: Int)
     case rejected(status: Int)
     case networkError(String)
+    case notEffective(reason: String)
 
     public static func classify(status: Int, body: Data, retryAfter: Int? = nil) -> ConnectTransferOutcome {
         switch status {
@@ -41,6 +42,7 @@ public enum ConnectTransferOutcome: Sendable, Equatable {
         case .serverError(let status): "Spotify private endpoint failed (HTTP \(status))"
         case .rejected(let status): "Spotify rejected the transfer request (HTTP \(status))"
         case .networkError(let reason): "could not reach the Spotify private endpoint: \(reason)"
+        case .notEffective: "Spotify accepted the request but the speaker never became active. It is probably idle for Spotify: select it once in the Spotify app, or use --via queue"
         }
     }
 

@@ -40,13 +40,21 @@ enum FallbackCommand {
         print("source: \"\(snapshot.trackTitle)\" at \(SpotifyPlaybackSnapshot.relTime(snapshot.positionMs(at: Date()))) \(snapshot.isPlaying ? "playing" : "paused"), context \(describe(snapshot.handoffContext)), \(snapshot.upcomingTrackIDs.count) upcoming tracks from the queue")
         if snapshot.shuffle { print("note: shuffle is on, Sonos queue order will not follow it") }
         print("plan: \(HandoffPlan.standard.stages.map { $0.map(\.rawValue).joined(separator: " + ") }.joined(separator: " -> "))")
-        let restore: RestorePaused = arguments.contains("--resume") && snapshot.isPlaying ? .resume : .pause
-        let connect = ConnectHandoffRoute(provider: KeychainWebTokenProvider(), speaker: member, fromDeviceID: snapshot.deviceID, restore: restore)
+        let resumeRequested = arguments.contains("--resume")
+        let restore: RestorePaused = resumeRequested && snapshot.isPlaying ? .resume : .pause
+        if resumeRequested && !snapshot.isPlaying { print("note: --resume ignored, the Mac was paused, handing off paused") }
+        let connect = ConnectHandoffRoute(
+            provider: KeychainWebTokenProvider(), api: api, speaker: member, fromDeviceID: snapshot.deviceID, restore: restore,
+            spclientHost: value(of: "--spclient-host", in: arguments)
+        )
         let handoff = QueueHandoff(mac: mac, host: target.host, uuid: target.uuid, account: account, latencyCompensationMs: latencyMs)
         let router = MacToSonosHandoff(connect: connect, queue: { try await handoff.run() })
         let first = await router.strategyToTry(for: route)
         print("strategy: \(first == .privateConnect ? "connect (private, restore_paused \(restore.rawValue))" : "queue")\(route == .auto && first == .sonosQueue ? " (no web token configured)" : "")")
-        if first == .privateConnect { print(WebTokenCommand.notice) }
+        if first == .privateConnect {
+            print(WebTokenCommand.notice)
+            await warnIfSonosQueueMode(host: member.host)
+        }
         if dryRun {
             print("dry run, nothing sent")
             return
@@ -60,7 +68,10 @@ enum FallbackCommand {
             }
         } catch {
             print("handoff stopped: \(error)")
-            if let result = connect.lastResult { printGuard(result) }
+            if let result = connect.lastResult {
+                printConnectDiagnostics(result)
+                printGuard(result)
+            }
             print("private hosts contacted: \(connect.contactedHosts.isEmpty ? "none" : connect.contactedHosts.joined(separator: ", "))")
             exit(1)
         }
@@ -68,10 +79,16 @@ enum FallbackCommand {
         for attempt in outcome.attempts {
             print("  \(attempt.strategy == .privateConnect ? "connect" : "queue") attempt \(attempt.duration.formatted)\(attempt.failure.map { " failed: \($0)" } ?? "")")
         }
-        if let result = connect.lastResult { printGuard(result) }
+        if let result = connect.lastResult {
+            printConnectDiagnostics(result)
+            printGuard(result)
+        }
         guard let report = outcome.queueResult else {
             print("total \(outcome.total.formatted)")
             print("private hosts contacted: \(connect.contactedHosts.joined(separator: ", "))")
+            if let verified = connect.lastResult?.verifiedAfter {
+                print("verified: \(target.roomName) active after \(Int(verified / .milliseconds(1))) ms")
+            }
             print("Spotify now controls the speaker, confirm playback state in the Spotify app")
             return
         }
@@ -96,11 +113,12 @@ enum FallbackCommand {
     }
 
     static let usage = """
-        usage: spike fallback --to <room> [--via auto|connect|queue] [--resume] [--dry-run] [--cleanup] [--latency-ms <n, default \(defaultLatencyMs)>]
+        usage: spike fallback --to <room> [--via auto|connect|queue] [--resume] [--dry-run] [--cleanup] [--latency-ms <n, default \(defaultLatencyMs)>] [--spclient-host <host>]
           --via auto     private Connect transfer when a web token is configured, else (or on any failure) the Sonos queue (default)
           --via connect  private Connect transfer only, no fallback
           --via queue    Sonos queue only
           --resume       with connect, keep playing on the speaker when the Mac was playing (default: paused)
+          --spclient-host <host>  force the Spotify private host instead of the apresolve order, for diagnosis
         The connect route uses an unofficial Spotify endpoint with a user-pasted web token. It is unsupported, against Spotify's developer terms, and may break without notice.
         """
 
@@ -112,6 +130,20 @@ enum FallbackCommand {
         case "queue": .queue
         default: nil
         }
+    }
+
+    private static func warnIfSonosQueueMode(host: String) async {
+        guard let media = try? await SOAPClient().call(host: host, service: .avTransport, action: "GetMediaInfo", arguments: [("InstanceID", "0")]),
+              let uri = media["CurrentURI"],
+              uri.hasPrefix("x-rincon-queue:") || uri.hasPrefix("x-sonos-spotify:")
+        else { return }
+        print("warning: the speaker is playing from the Sonos queue, Spotify may not see it as a Connect device")
+    }
+
+    private static func printConnectDiagnostics(_ result: ConnectHandoffRoute.Result) {
+        guard let post = result.post else { return }
+        let verify = result.verifyDuration.map { ", verify \($0.formatted)" } ?? ""
+        print("connect POST: host=\(post.host) status=\(post.status.map(String.init) ?? "none") in \(post.duration.formatted)\(verify)")
     }
 
     private static func printGuard(_ result: ConnectHandoffRoute.Result) {

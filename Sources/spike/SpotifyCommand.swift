@@ -21,6 +21,8 @@ enum SpotifyCommand {
                 try await SpotifyDevicesOutput.player(api: SpotifyAPI(auth: makeAuth()))
             case "mac":
                 try await macPlayback(arguments: Array(arguments.dropFirst()))
+            case "verify-active":
+                try await VerifyActiveCommand.run(arguments: Array(arguments.dropFirst()), api: SpotifyAPI(auth: makeAuth()))
             case "web-token":
                 try WebTokenCommand.run(arguments: Array(arguments.dropFirst()))
             case "probe":

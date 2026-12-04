@@ -57,7 +57,7 @@ private func handoff(
 
     @Test(arguments: [
         ConnectTransferOutcome.unauthorized, .notFound, .forbidden, .serverError(status: 502),
-        .networkError("down"), .rateLimited(retryAfter: 2), .rejected(status: 400),
+        .networkError("down"), .rateLimited(retryAfter: 2), .rejected(status: 400), .notEffective(reason: "never active"),
     ])
     func everyFailureFallsBackToQueueExactlyOnce(outcome: ConnectTransferOutcome) async throws {
         let log = Log()
@@ -105,6 +105,15 @@ private func handoff(
         let log = Log()
         await #expect(throws: ConnectHandoffFailure.self) {
             try await handoff(.success(.unauthorized), log: log).run(route: .connect)
+        }
+        #expect(log.all == ["connect"])
+    }
+
+    @Test func viaConnectNotEffectiveThrowsItsMessageAndNeverQueues() async {
+        let log = Log()
+        let outcome = ConnectTransferOutcome.notEffective(reason: "never active")
+        await #expect(throws: ConnectHandoffFailure(reason: outcome.failureMessage ?? "")) {
+            try await handoff(.success(outcome), log: log).run(route: .connect)
         }
         #expect(log.all == ["connect"])
     }

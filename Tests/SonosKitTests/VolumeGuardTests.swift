@@ -129,6 +129,18 @@ private func spotifyTakesOver(_ speakers: FakeSpeakers) -> @Sendable () async th
         #expect(speakers.requests.count - before < 10)
     }
 
+    @Test func ineffectiveTransferLeavesVolumeUntouched() async throws {
+        let speakers = room(volume: 13)
+        let guardian = makeGuard(speakers)
+        let saved = try await guardian.capture()
+
+        let result = try await guardian.protect(saved: saved, during: { false }, settleAfter: { $0 })
+
+        #expect(result.actions.isEmpty)
+        #expect(try await guardian.capture() == saved)
+        #expect(!speakers.requests.contains { $0.hasSuffix("SetVolume") || $0.hasSuffix("SetMute") })
+    }
+
     @Test func unreadableSpeakerReportsFailureOnce() async throws {
         let speakers = room(volume: 13)
         let guardian = makeGuard(speakers)
