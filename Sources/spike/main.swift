@@ -27,5 +27,6 @@ default:
     print("  state [--watch] [--interval <s>] [--seconds <n>] [--runs <n>]   poll rooms, groups, volume, mute, transport")
     print("  volume [<room> [<0-100>]]        show or set a room volume")
     print("  volume group <room> [<0-100>]    show or set the volume of the group containing <room>")
-    print("  fallback --to <room> [--dry-run] [--cleanup] [--latency-ms <n>]   move what Spotify.app plays on this Mac to a Sonos room via its queue")
+    print("  spotify web-token set|status|clear   manage the optional pasted web token (private route, unsupported, against Spotify's developer terms)")
+    print("  fallback --to <room> [--via auto|connect|queue] [--resume] [--dry-run] [--cleanup] [--latency-ms <n>]   move what Spotify.app plays on this Mac to a Sonos room (Sonos queue, or the unsupported private Connect route with a web token)")
 }

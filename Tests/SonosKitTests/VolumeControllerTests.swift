@@ -61,6 +61,17 @@ private func body(_ request: URLRequest) -> String {
         #expect(body(request).contains("<u:SetVolume xmlns:u=\"urn:schemas-upnp-org:service:RenderingControl:1\"><InstanceID>0</InstanceID><Channel>Master</Channel><DesiredVolume>17</DesiredVolume></u:SetVolume>"))
     }
 
+    @Test(arguments: [(true, "1"), (false, "0")])
+    func setRoomMutedEncodesRenderingControlRequest(muted: Bool, wire: String) async throws {
+        let recorder = Recorder()
+        try await VolumeController(soap: recorder.makeClient()).setRoomMuted(kitchen, muted)
+
+        let request = try #require(recorder.requests.first)
+        #expect(request.url?.absoluteString == "http://10.0.0.2:1400/MediaRenderer/RenderingControl/Control")
+        #expect(request.value(forHTTPHeaderField: "SOAPACTION") == "\"urn:schemas-upnp-org:service:RenderingControl:1#SetMute\"")
+        #expect(body(request).contains("<u:SetMute xmlns:u=\"urn:schemas-upnp-org:service:RenderingControl:1\"><InstanceID>0</InstanceID><Channel>Master</Channel><DesiredMute>\(wire)</DesiredMute></u:SetMute>"))
+    }
+
     @Test func setGroupVolumeEncodesGroupRenderingControlRequestForCoordinatorHost() async throws {
         let recorder = Recorder()
         try await VolumeController(soap: recorder.makeClient()).setGroupVolume(group, Volume(clamping: 64))

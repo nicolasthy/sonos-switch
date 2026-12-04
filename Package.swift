@@ -14,12 +14,12 @@ let package = Package(
     targets: [
         .target(name: "SonosKit"),
         .target(name: "SpotifyKit"),
-        .target(name: "Router"),
+        .target(name: "Router", dependencies: ["SpotifyKit"]),
         .executableTarget(name: "SonosSwitch"),
-        .executableTarget(name: "spike", dependencies: ["SonosKit", "SpotifyKit"]),
+        .executableTarget(name: "spike", dependencies: ["SonosKit", "SpotifyKit", "Router"]),
         .testTarget(name: "SonosKitTests", dependencies: ["SonosKit"]),
         .testTarget(name: "SpotifyKitTests", dependencies: ["SpotifyKit"]),
-        .testTarget(name: "RouterTests", dependencies: ["Router"]),
+        .testTarget(name: "RouterTests", dependencies: ["Router", "SpotifyKit"]),
     ],
     swiftLanguageModes: [.v6]
 )

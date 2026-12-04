@@ -1,4 +1,5 @@
 import Foundation
+import Router
 import SonosKit
 import SpotifyKit
 
@@ -8,8 +9,12 @@ enum FallbackCommand {
     static func run(arguments: [String], api: SpotifyAPI) async throws {
         setvbuf(stdout, nil, _IOLBF, 0)
         guard let room = value(of: "--to", in: arguments) else {
-            print("usage: spike fallback --to <room> [--dry-run] [--cleanup] [--latency-ms <n, default \(defaultLatencyMs)>]")
+            print(usage)
             return
+        }
+        guard let route = parseRoute(arguments) else {
+            print("--via must be auto, connect or queue")
+            exit(1)
         }
         let dryRun = arguments.contains("--dry-run")
         let cleanup = arguments.contains("--cleanup")
@@ -35,23 +40,45 @@ enum FallbackCommand {
         print("source: \"\(snapshot.trackTitle)\" at \(SpotifyPlaybackSnapshot.relTime(snapshot.positionMs(at: Date()))) \(snapshot.isPlaying ? "playing" : "paused"), context \(describe(snapshot.handoffContext)), \(snapshot.upcomingTrackIDs.count) upcoming tracks from the queue")
         if snapshot.shuffle { print("note: shuffle is on, Sonos queue order will not follow it") }
         print("plan: \(HandoffPlan.standard.stages.map { $0.map(\.rawValue).joined(separator: " + ") }.joined(separator: " -> "))")
+        let restore: RestorePaused = arguments.contains("--resume") && snapshot.isPlaying ? .resume : .pause
+        let connect = ConnectHandoffRoute(provider: KeychainWebTokenProvider(), speaker: member, fromDeviceID: snapshot.deviceID, restore: restore)
+        let handoff = QueueHandoff(mac: mac, host: target.host, uuid: target.uuid, account: account, latencyCompensationMs: latencyMs)
+        let router = MacToSonosHandoff(connect: connect, queue: { try await handoff.run() })
+        let first = await router.strategyToTry(for: route)
+        print("strategy: \(first == .privateConnect ? "connect (private, restore_paused \(restore.rawValue))" : "queue")\(route == .auto && first == .sonosQueue ? " (no web token configured)" : "")")
+        if first == .privateConnect { print(WebTokenCommand.notice) }
         if dryRun {
             print("dry run, nothing sent")
             return
         }
 
-        let handoff = QueueHandoff(mac: mac, host: target.host, uuid: target.uuid, account: account, latencyCompensationMs: latencyMs)
-        let report: HandoffReport
+        let outcome: MacToSonosResult<HandoffReport>
         do {
-            report = try await handoff.run()
+            outcome = try await router.run(route: route) { reason in
+                print("private route failed: \(reason)")
+                print("falling back to the Sonos queue")
+            }
         } catch {
             print("handoff stopped: \(error)")
+            if let result = connect.lastResult { printGuard(result) }
+            print("private hosts contacted: \(connect.contactedHosts.isEmpty ? "none" : connect.contactedHosts.joined(separator: ", "))")
             exit(1)
+        }
+        print("used: \(outcome.strategy == .privateConnect ? "connect" : "queue")")
+        for attempt in outcome.attempts {
+            print("  \(attempt.strategy == .privateConnect ? "connect" : "queue") attempt \(attempt.duration.formatted)\(attempt.failure.map { " failed: \($0)" } ?? "")")
+        }
+        if let result = connect.lastResult { printGuard(result) }
+        guard let report = outcome.queueResult else {
+            print("total \(outcome.total.formatted)")
+            print("private hosts contacted: \(connect.contactedHosts.joined(separator: ", "))")
+            print("Spotify now controls the speaker, confirm playback state in the Spotify app")
+            return
         }
         for (step, duration) in report.timings {
             print("  \(step.rawValue.padding(toLength: 12, withPad: " ", startingAt: 0)) \(duration.formatted)")
         }
-        print("total \(report.total.formatted)")
+        print("total \(outcome.total.formatted)")
 
         let observation = try await handoff.observe(report)
         let expected = report.expectedPositionMs(Date())
@@ -66,6 +93,37 @@ enum FallbackCommand {
             try await handoff.removeAdded(report)
             print("cleanup: removed \(report.addedCount) added queue items")
         }
+    }
+
+    static let usage = """
+        usage: spike fallback --to <room> [--via auto|connect|queue] [--resume] [--dry-run] [--cleanup] [--latency-ms <n, default \(defaultLatencyMs)>]
+          --via auto     private Connect transfer when a web token is configured, else (or on any failure) the Sonos queue (default)
+          --via connect  private Connect transfer only, no fallback
+          --via queue    Sonos queue only
+          --resume       with connect, keep playing on the speaker when the Mac was playing (default: paused)
+        The connect route uses an unofficial Spotify endpoint with a user-pasted web token. It is unsupported, against Spotify's developer terms, and may break without notice.
+        """
+
+    private static func parseRoute(_ arguments: [String]) -> HandoffRoute? {
+        guard let text = value(of: "--via", in: arguments) else { return .auto }
+        return switch text {
+        case "auto": .auto
+        case "connect": .connect
+        case "queue": .queue
+        default: nil
+        }
+    }
+
+    private static func printGuard(_ result: ConnectHandoffRoute.Result) {
+        for action in result.guardActions {
+            switch action {
+            case .restoredVolume(let from, let to): print("volume guard: restored volume \(from) -> \(to)")
+            case .restoredMute: print("volume guard: unmuted")
+            case .failed(let reason): print("volume guard: failed: \(reason)")
+            }
+        }
+        if result.guardActions.isEmpty && result.guardSkipped == nil { print("volume guard: nothing to restore") }
+        if let skipped = result.guardSkipped { print("volume guard: \(skipped)") }
     }
 
     private static func describe(_ context: SpotifyHandoffContext) -> String {

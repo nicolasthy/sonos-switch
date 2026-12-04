@@ -18,6 +18,17 @@ public struct VolumeController: Sendable {
         )
     }
 
+    public func roomMuted(_ member: ZoneMember) async throws -> Bool {
+        try await reader.muted(host: member.host)
+    }
+
+    public func setRoomMuted(_ member: ZoneMember, _ muted: Bool) async throws {
+        try await soap.call(
+            host: member.host, service: .renderingControl, action: "SetMute",
+            arguments: [("InstanceID", "0"), ("Channel", "Master"), ("DesiredMute", muted ? "1" : "0")]
+        )
+    }
+
     public func groupVolume(_ group: ZoneGroup) async throws -> Volume {
         let coordinator = try Self.coordinator(of: group)
         return Volume(clamping: try await reader.groupVolume(coordinatorHost: coordinator.host))

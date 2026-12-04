@@ -36,6 +36,7 @@ public struct SpotifyPlaybackSnapshot: Sendable, Equatable {
     public let isPlaying: Bool
     public let shuffle: Bool
     public let queueTrackURIs: [String]
+    public let deviceID: String?
 
     public init(
         deviceName: String,
@@ -48,7 +49,8 @@ public struct SpotifyPlaybackSnapshot: Sendable, Equatable {
         snapshotAt: Date,
         isPlaying: Bool,
         shuffle: Bool,
-        queueTrackURIs: [String]
+        queueTrackURIs: [String],
+        deviceID: String? = nil
     ) {
         self.deviceName = deviceName
         self.trackURI = trackURI
@@ -61,6 +63,7 @@ public struct SpotifyPlaybackSnapshot: Sendable, Equatable {
         self.isPlaying = isPlaying
         self.shuffle = shuffle
         self.queueTrackURIs = queueTrackURIs
+        self.deviceID = deviceID
     }
 
     public func positionMs(at now: Date, latencyCompensationMs: Int = 0) -> Int {
@@ -92,7 +95,8 @@ public struct SpotifyPlaybackSnapshot: Sendable, Equatable {
             snapshotAt: state.timestamp.flatMap { abs($0.timeIntervalSince(fetchedAt)) <= maxClockSkew ? $0 : nil } ?? fetchedAt,
             isPlaying: state.isPlaying,
             shuffle: state.shuffle,
-            queueTrackURIs: queued.map(\.uri)
+            queueTrackURIs: queued.map(\.uri),
+            deviceID: state.device.id
         )
     }
 }

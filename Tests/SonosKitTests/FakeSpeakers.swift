@@ -74,8 +74,22 @@ final class FakeSpeakers: Sendable {
         case "GetTransportInfo": return (response(action, .avTransport, "<CurrentTransportState>\(room.transport)</CurrentTransportState>"), 200)
         case "GetGroupVolume": return (response(action, .groupRenderingControl, "<CurrentVolume>\(room.groupVolume)</CurrentVolume>"), 200)
         case "GetGroupMute": return (response(action, .groupRenderingControl, "<CurrentMute>\(room.groupMuted ? 1 : 0)</CurrentMute>"), 200)
+        case "SetVolume":
+            let value = Self.argument("DesiredVolume", in: request).flatMap { Int($0) } ?? 0
+            update(host: host) { $0.volume = value }
+            return (response(action, .renderingControl, ""), 200)
+        case "SetMute":
+            let value = Self.argument("DesiredMute", in: request) == "1"
+            update(host: host) { $0.muted = value }
+            return (response(action, .renderingControl, ""), 200)
         default: return (Data(), 500)
         }
+    }
+
+    private static func argument(_ name: String, in request: URLRequest) -> String? {
+        let body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+        guard let open = body.range(of: "<\(name)>"), let close = body.range(of: "</\(name)>") else { return nil }
+        return String(body[open.upperBound..<close.lowerBound])
     }
 
     private func response(_ action: String, _ service: SonosService, _ body: String) -> Data {

@@ -21,6 +21,8 @@ enum SpotifyCommand {
                 try await SpotifyDevicesOutput.player(api: SpotifyAPI(auth: makeAuth()))
             case "mac":
                 try await macPlayback(arguments: Array(arguments.dropFirst()))
+            case "web-token":
+                try WebTokenCommand.run(arguments: Array(arguments.dropFirst()))
             case "probe":
                 guard arguments.count == 2 else {
                     print("usage: spike spotify probe <room>")
@@ -28,7 +30,7 @@ enum SpotifyCommand {
                 }
                 try await SpotifyProbe.run(room: arguments[1], api: SpotifyAPI(auth: makeAuth()))
             default:
-                print("usage: spike spotify login | whoami | logout | devices | player | probe <room> | mac play <context uri> | mac pause")
+                print("usage: spike spotify login | whoami | logout | devices | player | web-token set|status|clear | probe <room> | mac play <context uri> | mac pause")
             }
         } catch SpotifyError.notSignedIn {
             fail("not signed in, run: spike spotify login")
