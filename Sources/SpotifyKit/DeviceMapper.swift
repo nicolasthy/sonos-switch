@@ -27,6 +27,7 @@ public enum DeviceMapping: Sendable, Equatable {
 public struct DeviceMap: Sendable, Equatable {
     public let mappings: [DeviceMapping]
     public let missingRooms: [SonosRoom]
+    public let restrictedActiveRooms: [SonosRoom]
 }
 
 public enum DeviceMapper {
@@ -35,15 +36,13 @@ public enum DeviceMapper {
     public static func map(
         devices: [SpotifyDevice],
         rooms: [SonosRoom],
-        macName: String? = Host.current().localizedName
+        macName: String? = Host.current().localizedName,
+        activePlayerDevice: PlayerDevice? = nil
     ) -> DeviceMap {
         let roomKeys = rooms.map { (room: $0, key: normalize($0.roomName)) }
         let matches: [[SonosRoom]] = devices.map { device in
             guard device.type == "Speaker" else { return [] }
-            let exact = roomKeys.filter { $0.key == normalize(device.name) }
-            if !exact.isEmpty { return exact.map(\.room) }
-            let stripped = strippingSonosSuffix(device.name)
-            return roomKeys.filter { $0.key == stripped }.map(\.room)
+            return matchingRooms(named: device.name, in: roomKeys)
         }
         let claimants = Dictionary(grouping: matches.flatMap { $0 }, by: \.self).mapValues(\.count)
         let macIndex = macDeviceIndex(devices: devices, macName: macName)
@@ -57,7 +56,18 @@ public enum DeviceMapper {
             if !matched.isEmpty { return .ambiguous(device, rooms: matched) }
             return index == macIndex ? .thisMac(device) : .unmatched(device)
         }
-        return DeviceMap(mappings: mappings, missingRooms: rooms.filter { claimants[$0] == nil })
+        let missing = rooms.filter { claimants[$0] == nil }
+        let restricted = activePlayerDevice
+            .flatMap { $0.isActive && $0.isRestricted && $0.type == "Speaker" ? $0 : nil }
+            .map { matchingRooms(named: $0.name, in: roomKeys).filter(missing.contains) } ?? []
+        return DeviceMap(mappings: mappings, missingRooms: missing, restrictedActiveRooms: restricted)
+    }
+
+    private static func matchingRooms(named deviceName: String, in roomKeys: [(room: SonosRoom, key: String)]) -> [SonosRoom] {
+        let exact = roomKeys.filter { $0.key == normalize(deviceName) }
+        if !exact.isEmpty { return exact.map(\.room) }
+        let stripped = strippingSonosSuffix(deviceName)
+        return roomKeys.filter { $0.key == stripped }.map(\.room)
     }
 
     private static func macDeviceIndex(devices: [SpotifyDevice], macName: String?) -> Int? {

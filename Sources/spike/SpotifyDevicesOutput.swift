@@ -9,8 +9,9 @@ enum SpotifyDevicesOutput {
         let start = clock.now
         let devices = try await api.devices()
         let requestDuration = clock.now - start
+        let activeDevice = (try? await api.playerState())?.device
         let rooms = await discovered
-        let map = DeviceMapper.map(devices: devices, rooms: rooms)
+        let map = DeviceMapper.map(devices: devices, rooms: rooms, activePlayerDevice: activeDevice)
 
         let rows = map.mappings.map { mapping in
             let device = mapping.device
@@ -26,7 +27,10 @@ enum SpotifyDevicesOutput {
         if devices.isEmpty { print("no Spotify devices") }
         if !map.missingRooms.isEmpty {
             print("\nSonos rooms with NO Spotify device:")
-            for room in map.missingRooms { print("  \(room.roomName)  \(room.uuid)") }
+            for room in map.missingRooms {
+                let restricted = map.restrictedActiveRooms.contains(room) ? "  active but restricted (not in /devices)" : ""
+                print("  \(room.roomName)  \(room.uuid)\(restricted)")
+            }
             print("transfer to these needs the x-sonos-spotify fallback, or the speaker must be woken from the Spotify/Sonos app first")
         }
         print("\n\(devices.count) devices, \(rooms.count) Sonos rooms, GET /me/player/devices in \(requestDuration.formatted)")
@@ -42,7 +46,7 @@ enum SpotifyDevicesOutput {
             print("GET /me/player in \(elapsed.formatted)")
             return
         }
-        print("device: \(state.device.name) (\(state.device.type)\(state.device.isActive ? ", active" : ""))")
+        print("device: \(describe(state.device))")
         print("playing: \(state.isPlaying ? "yes" : "no")")
         if let item = state.item {
             print("item: \(item.type) \(item.name) \(item.artists.isEmpty ? "" : "- " + item.artists.joined(separator: ", ")) [\(item.uri)]")
@@ -71,6 +75,14 @@ enum SpotifyDevicesOutput {
         case .ambiguous(_, let rooms): "ambiguous: \(rooms.map(\.roomName).joined(separator: ", "))"
         case .unmatched: "unmatched"
         }
+    }
+
+    private static func describe(_ device: PlayerDevice) -> String {
+        var parts = [device.type]
+        if device.isActive { parts.append("active") }
+        if device.isRestricted { parts.append("RESTRICTED") }
+        if device.id == nil { parts.append("no id: cannot be a transfer target via the Web API") }
+        return "\(device.name) (\(parts.joined(separator: ", ")))"
     }
 
     private static func seconds(_ milliseconds: Int?) -> String {

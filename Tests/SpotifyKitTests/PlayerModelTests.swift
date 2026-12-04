@@ -71,3 +71,20 @@ import Testing
 @Test func garbagePlayerBodyThrowsMalformed() {
     #expect(throws: SpotifyError.malformedResponse) { try PlayerState.parse(Data("{}".utf8)) }
 }
+
+@Test func restrictedSonosDeviceWithNullIDParses() throws {
+    let state = try #require(try PlayerState.parse(Data(APIFixtures.playerRestrictedSonos.utf8)))
+    #expect(state.device == PlayerDevice(id: nil, name: "Fake Room", type: "Speaker", isActive: true, isRestricted: true, volumePercent: 0))
+    #expect(state.device.transferTarget == nil)
+    #expect(!state.isPlaying)
+    #expect(state.progressMs == 89783)
+    #expect(state.contextURI == "spotify:playlist:FAKEPLAYLIST00000000")
+    #expect(state.item?.name == "Fake Track")
+    #expect(state.item?.artists == ["Fake Artist"])
+    #expect(state.repeatState == "off")
+}
+
+@Test func playerDeviceWithIDIsATransferTarget() throws {
+    let state = try #require(try PlayerState.parse(Data(APIFixtures.playerPlayingTrack.utf8)))
+    #expect(state.device.transferTarget == SpotifyDevice(id: "5ab2a02f06ca58264b2f647d83604f560f741bb7", name: "HH5CYWVCKV", type: "Computer", isActive: true, isRestricted: false, volumePercent: 100))
+}

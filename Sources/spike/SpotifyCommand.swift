@@ -19,8 +19,14 @@ enum SpotifyCommand {
                 try await SpotifyDevicesOutput.devices(api: SpotifyAPI(auth: makeAuth()))
             case "player":
                 try await SpotifyDevicesOutput.player(api: SpotifyAPI(auth: makeAuth()))
+            case "probe":
+                guard arguments.count == 2 else {
+                    print("usage: spike spotify probe <room>")
+                    return
+                }
+                try await SpotifyProbe.run(room: arguments[1], api: SpotifyAPI(auth: makeAuth()))
             default:
-                print("usage: spike spotify login | whoami | logout | devices | player")
+                print("usage: spike spotify login | whoami | logout | devices | player | probe <room>")
             }
         } catch SpotifyError.notSignedIn {
             fail("not signed in, run: spike spotify login")

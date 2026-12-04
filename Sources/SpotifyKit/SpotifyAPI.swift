@@ -55,8 +55,17 @@ public actor SpotifyAPI {
     }
 
     public func transfer(to deviceID: String, play: Bool) async throws {
-        let body = try JSONSerialization.data(withJSONObject: ["device_ids": [deviceID], "play": play])
-        _ = try await send(method: "PUT", path: "/v1/me/player", body: body)
+        _ = try await send(method: "PUT", path: "/v1/me/player", body: try Self.transferBody(deviceID, play: play))
+    }
+
+    public func transferOnce(to deviceID: String, play: Bool) async throws -> TransferResponse {
+        let body = try Self.transferBody(deviceID, play: play)
+        let response = try await transport(try await request(method: "PUT", path: "/v1/me/player", body: body))
+        return TransferResponse(status: response.status, body: response.data)
+    }
+
+    private static func transferBody(_ deviceID: String, play: Bool) throws -> Data {
+        try JSONSerialization.data(withJSONObject: ["device_ids": [deviceID], "play": play])
     }
 
     private func send(method: String, path: String, body: Data? = nil) async throws -> APIResponse {

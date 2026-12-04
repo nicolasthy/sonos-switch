@@ -134,6 +134,103 @@ enum APIFixtures {
     }
     """
 
+    static let playerRestrictedSonos = """
+    {
+      "device": {
+        "id": null,
+        "is_active": true,
+        "is_private_session": false,
+        "is_restricted": true,
+        "name": "Fake Room",
+        "supports_volume": true,
+        "type": "Speaker",
+        "volume_percent": 0
+      },
+      "shuffle_state": false,
+      "smart_shuffle": false,
+      "repeat_state": "off",
+      "is_playing": false,
+      "timestamp": 1765000000000,
+      "context": {
+        "external_urls": {
+          "spotify": "https://example.invalid/open"
+        },
+        "href": "https://example.invalid/href",
+        "type": "playlist",
+        "uri": "spotify:playlist:FAKEPLAYLIST00000000"
+      },
+      "progress_ms": 89783,
+      "item": {
+        "album": {
+          "album_type": "single",
+          "artists": [
+            {
+              "external_urls": {
+                "spotify": "https://example.invalid/open"
+              },
+              "href": "https://example.invalid/href",
+              "id": "fake-id",
+              "name": "fake-name",
+              "type": "artist",
+              "uri": "spotify:artist:FAKEARTIST0000000000"
+            }
+          ],
+          "external_urls": {
+            "spotify": "https://example.invalid/open"
+          },
+          "href": "https://example.invalid/href",
+          "id": "fake-id",
+          "images": [
+            {
+              "height": 640,
+              "url": "https://example.invalid/cover.jpg",
+              "width": 640
+            }
+          ],
+          "name": "fake-name",
+          "release_date": "2000-01-01",
+          "release_date_precision": "day",
+          "total_tracks": 2,
+          "type": "album",
+          "uri": "spotify:album:FAKEALBUM0000000000AA"
+        },
+        "artists": [
+          {
+            "external_urls": {
+              "spotify": "https://example.invalid/open"
+            },
+            "href": "https://example.invalid/href",
+            "id": "fake-id",
+            "name": "Fake Artist",
+            "type": "artist",
+            "uri": "spotify:artist:FAKEARTIST0000000000"
+          }
+        ],
+        "disc_number": 1,
+        "duration_ms": 190538,
+        "explicit": false,
+        "external_urls": {
+          "spotify": "https://example.invalid/open"
+        },
+        "href": "https://example.invalid/href",
+        "id": "fake-id",
+        "is_local": false,
+        "name": "Fake Track",
+        "preview_url": null,
+        "track_number": 1,
+        "type": "track",
+        "uri": "spotify:track:FAKETRACK0000000000AA"
+      },
+      "currently_playing_type": "track",
+      "actions": {
+        "disallows": {
+          "pausing": true,
+          "skipping_prev": true
+        }
+      }
+    }
+    """
+
     static let noActiveDevice = #"{"error":{"status":404,"message":"Player command failed: No active device found","reason":"NO_ACTIVE_DEVICE"}}"#
     static let premiumRequired = #"{"error":{"status":403,"message":"Player command failed: Premium required","reason":"PREMIUM_REQUIRED"}}"#
 }

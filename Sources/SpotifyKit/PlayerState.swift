@@ -35,7 +35,7 @@ public struct PlayerItem: Sendable, Equatable, Decodable {
 }
 
 public struct PlayerState: Sendable, Equatable, Decodable {
-    public let device: SpotifyDevice
+    public let device: PlayerDevice
     public let isPlaying: Bool
     public let progressMs: Int?
     public let item: PlayerItem?
@@ -44,7 +44,7 @@ public struct PlayerState: Sendable, Equatable, Decodable {
     public let repeatState: String
 
     public init(
-        device: SpotifyDevice,
+        device: PlayerDevice,
         isPlaying: Bool,
         progressMs: Int?,
         item: PlayerItem?,
@@ -75,7 +75,7 @@ public struct PlayerState: Sendable, Equatable, Decodable {
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        device = try container.decode(SpotifyDevice.self, forKey: .device)
+        device = try container.decode(PlayerDevice.self, forKey: .device)
         isPlaying = try container.decode(Bool.self, forKey: .isPlaying)
         progressMs = try container.decodeIfPresent(Int.self, forKey: .progressMs)
         item = (try? container.decodeIfPresent(PlayerItem.self, forKey: .item)) ?? nil

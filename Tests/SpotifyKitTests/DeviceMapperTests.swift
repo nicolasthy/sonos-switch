@@ -114,3 +114,18 @@ func nonMatchingSpeakerIsUnmatched(name: String) {
     let phone = SpotifyDevice(id: "p", name: "Séjour", type: "Smartphone")
     #expect(map([phone], [sejour]).mappings == [.unmatched(phone)])
 }
+
+@Test func restrictedActivePlayerDeviceMarksMatchingMissingRoom() {
+    let active = PlayerDevice(id: nil, name: "Bureau", type: "Speaker", isActive: true, isRestricted: true)
+    let result = DeviceMapper.map(devices: [computer("My Mac")], rooms: [sejour, bureau], macName: "My Mac", activePlayerDevice: active)
+    #expect(result.missingRooms == [sejour, bureau])
+    #expect(result.restrictedActiveRooms == [bureau])
+}
+
+@Test func unrestrictedOrUnmatchedPlayerDeviceMarksNothing() {
+    let unrestricted = PlayerDevice(id: "x", name: "Bureau", type: "Speaker", isActive: true)
+    let unmatched = PlayerDevice(id: nil, name: "Salon", type: "Speaker", isActive: true, isRestricted: true)
+    #expect(DeviceMapper.map(devices: [], rooms: [bureau], macName: nil, activePlayerDevice: unrestricted).restrictedActiveRooms.isEmpty)
+    #expect(DeviceMapper.map(devices: [], rooms: [bureau], macName: nil, activePlayerDevice: unmatched).restrictedActiveRooms.isEmpty)
+    #expect(DeviceMapper.map(devices: [], rooms: [bureau], macName: nil).restrictedActiveRooms.isEmpty)
+}
