@@ -1,0 +1,6 @@
+.build/
+build/
+.swiftpm/
+PLAN.md
+TASKS.md
+SPIKE-RESULTS.md
