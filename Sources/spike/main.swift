@@ -11,6 +11,8 @@ case "ungroup":
     await GroupCommand.ungroup()
 case "state":
     await StateCommand.run(arguments: Array(arguments.dropFirst()))
+case "volume":
+    await VolumeCommand.run(arguments: Array(arguments.dropFirst()))
 default:
     print("usage: spike <command> [args]")
     print("commands:")
@@ -19,4 +21,6 @@ default:
     print("  group <room> <room> …            group rooms, first room is the coordinator")
     print("  ungroup                          make every room standalone")
     print("  state [--watch] [--interval <s>] [--seconds <n>] [--runs <n>]   poll rooms, groups, volume, mute, transport")
+    print("  volume [<room> [<0-100>]]        show or set a room volume")
+    print("  volume group <room> [<0-100>]    show or set the volume of the group containing <room>")
 }

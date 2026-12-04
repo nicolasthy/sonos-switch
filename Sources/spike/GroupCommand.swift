@@ -10,7 +10,7 @@ enum GroupCommand {
         await regroup { groups in
             let members = groups.flatMap(\.members)
             let resolved = try arguments.map { name in
-                guard let member = members.first(where: { $0.roomName.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) else {
+                guard let member = TopologyOutput.member(named: name, in: members) else {
                     throw CommandError.unknownRoom(name)
                 }
                 return member
