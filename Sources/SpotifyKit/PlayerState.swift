@@ -6,8 +6,10 @@ public struct PlayerItem: Sendable, Equatable, Decodable {
     public let name: String
     public let artists: [String]
     public let durationMs: Int
+    public let isLocal: Bool
 
-    public init(type: String, uri: String, name: String, artists: [String], durationMs: Int) {
+    public init(type: String, uri: String, name: String, artists: [String], durationMs: Int, isLocal: Bool = false) {
+        self.isLocal = isLocal
         self.type = type
         self.uri = uri
         self.name = name
@@ -18,6 +20,7 @@ public struct PlayerItem: Sendable, Equatable, Decodable {
     private enum CodingKeys: String, CodingKey {
         case type, uri, name, artists
         case durationMs = "duration_ms"
+        case isLocal = "is_local"
     }
 
     private struct Artist: Decodable {
@@ -30,6 +33,7 @@ public struct PlayerItem: Sendable, Equatable, Decodable {
         uri = try container.decode(String.self, forKey: .uri)
         name = try container.decode(String.self, forKey: .name)
         durationMs = try container.decode(Int.self, forKey: .durationMs)
+        isLocal = try container.decodeIfPresent(Bool.self, forKey: .isLocal) ?? false
         artists = try container.decodeIfPresent([Artist].self, forKey: .artists)?.map(\.name) ?? []
     }
 }
@@ -42,6 +46,7 @@ public struct PlayerState: Sendable, Equatable, Decodable {
     public let contextURI: String?
     public let shuffle: Bool
     public let repeatState: String
+    public let timestamp: Date?
 
     public init(
         device: PlayerDevice,
@@ -50,8 +55,10 @@ public struct PlayerState: Sendable, Equatable, Decodable {
         item: PlayerItem?,
         contextURI: String?,
         shuffle: Bool,
-        repeatState: String
+        repeatState: String,
+        timestamp: Date? = nil
     ) {
+        self.timestamp = timestamp
         self.device = device
         self.isPlaying = isPlaying
         self.progressMs = progressMs
@@ -64,6 +71,7 @@ public struct PlayerState: Sendable, Equatable, Decodable {
     private enum CodingKeys: String, CodingKey {
         case device, item, context
         case isPlaying = "is_playing"
+        case timestamp
         case progressMs = "progress_ms"
         case shuffle = "shuffle_state"
         case repeatState = "repeat_state"
@@ -82,6 +90,7 @@ public struct PlayerState: Sendable, Equatable, Decodable {
         contextURI = try container.decodeIfPresent(Context.self, forKey: .context)?.uri
         shuffle = try container.decodeIfPresent(Bool.self, forKey: .shuffle) ?? false
         repeatState = try container.decodeIfPresent(String.self, forKey: .repeatState) ?? "off"
+        timestamp = try container.decodeIfPresent(Double.self, forKey: .timestamp).map { Date(timeIntervalSince1970: $0 / 1000) }
     }
 
     public static func parse(_ data: Data) throws -> PlayerState? {

@@ -23,6 +23,12 @@ public struct SOAPClient: Sendable {
         return URLSession(configuration: configuration)
     }
 
+    public func get(host: String, path: String) async throws -> String {
+        let (data, status) = try await transport(URLRequest(url: URL(string: "http://\(host):1400\(path)")!))
+        guard (200..<300).contains(status) else { throw SOAPError.httpStatus(status) }
+        return String(decoding: data, as: UTF8.self)
+    }
+
     @discardableResult
     public func call(
         host: String,

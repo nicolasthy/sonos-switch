@@ -15,6 +15,8 @@ case "volume":
     await VolumeCommand.run(arguments: Array(arguments.dropFirst()))
 case "spotify":
     await SpotifyCommand.run(arguments: Array(arguments.dropFirst()))
+case "fallback":
+    await SpotifyCommand.fallback(arguments: Array(arguments.dropFirst()))
 default:
     print("usage: spike <command> [args]")
     print("commands:")
@@ -25,4 +27,5 @@ default:
     print("  state [--watch] [--interval <s>] [--seconds <n>] [--runs <n>]   poll rooms, groups, volume, mute, transport")
     print("  volume [<room> [<0-100>]]        show or set a room volume")
     print("  volume group <room> [<0-100>]    show or set the volume of the group containing <room>")
+    print("  fallback --to <room> [--dry-run] [--cleanup] [--latency-ms <n>]   move what Spotify.app plays on this Mac to a Sonos room via its queue")
 }

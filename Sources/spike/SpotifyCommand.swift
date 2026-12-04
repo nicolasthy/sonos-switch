@@ -19,6 +19,8 @@ enum SpotifyCommand {
                 try await SpotifyDevicesOutput.devices(api: SpotifyAPI(auth: makeAuth()))
             case "player":
                 try await SpotifyDevicesOutput.player(api: SpotifyAPI(auth: makeAuth()))
+            case "mac":
+                try await macPlayback(arguments: Array(arguments.dropFirst()))
             case "probe":
                 guard arguments.count == 2 else {
                     print("usage: spike spotify probe <room>")
@@ -26,12 +28,42 @@ enum SpotifyCommand {
                 }
                 try await SpotifyProbe.run(room: arguments[1], api: SpotifyAPI(auth: makeAuth()))
             default:
-                print("usage: spike spotify login | whoami | logout | devices | player | probe <room>")
+                print("usage: spike spotify login | whoami | logout | devices | player | probe <room> | mac play <context uri> | mac pause")
             }
         } catch SpotifyError.notSignedIn {
             fail("not signed in, run: spike spotify login")
         } catch {
             fail("spotify failed: \(error)")
+        }
+    }
+
+    static func fallback(arguments: [String]) async {
+        do {
+            try await FallbackCommand.run(arguments: arguments, api: SpotifyAPI(auth: makeAuth()))
+        } catch SpotifyError.notSignedIn {
+            fail("not signed in, run: spike spotify login")
+        } catch let error as SpotifyHandoffError {
+            fail(error.message)
+        } catch {
+            fail("fallback failed: \(error)")
+        }
+    }
+
+    private static func macPlayback(arguments: [String]) async throws {
+        let api = SpotifyAPI(auth: try makeAuth())
+        let macs = try await api.devices().filter { $0.type == "Computer" && $0.name == Host.current().localizedName }
+        guard let mac = macs.first else {
+            fail("this Mac is not a Spotify device, open Spotify.app")
+        }
+        switch arguments.first {
+        case "play" where arguments.count == 2:
+            try await api.play(on: mac.id, contextURI: arguments[1])
+            print("playing \(arguments[1]) on \(mac.name)")
+        case "pause":
+            try await api.pause(on: mac.id)
+            print("paused \(mac.name)")
+        default:
+            print("usage: spike spotify mac play <context uri> | mac pause")
         }
     }
 

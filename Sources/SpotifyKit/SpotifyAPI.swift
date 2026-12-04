@@ -54,6 +54,21 @@ public actor SpotifyAPI {
         return response.status == 204 ? nil : try PlayerState.parse(response.data)
     }
 
+    public func queue() async throws -> [PlayerItem] {
+        let response = try await send(method: "GET", path: "/v1/me/player/queue")
+        guard let body = try? JSONDecoder().decode(QueueBody.self, from: response.data) else { throw SpotifyError.malformedResponse }
+        return body.queue.compactMap(\.item)
+    }
+
+    public func play(on deviceID: String, contextURI: String) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["context_uri": contextURI])
+        _ = try await send(method: "PUT", path: "/v1/me/player/play?device_id=\(deviceID)", body: body)
+    }
+
+    public func pause(on deviceID: String) async throws {
+        _ = try await send(method: "PUT", path: "/v1/me/player/pause?device_id=\(deviceID)")
+    }
+
     public func transfer(to deviceID: String, play: Bool) async throws {
         _ = try await send(method: "PUT", path: "/v1/me/player", body: try Self.transferBody(deviceID, play: play))
     }
@@ -109,6 +124,18 @@ public actor SpotifyAPI {
 
     private static func reason(_ data: Data) -> String? {
         (try? JSONDecoder().decode(ErrorBody.self, from: data))?.error.reason
+    }
+
+    private struct QueueBody: Decodable {
+        let queue: [Lossy]
+
+        struct Lossy: Decodable {
+            let item: PlayerItem?
+
+            init(from decoder: any Decoder) throws {
+                item = try? PlayerItem(from: decoder)
+            }
+        }
     }
 
     private struct ErrorBody: Decodable {
