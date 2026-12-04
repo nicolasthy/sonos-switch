@@ -13,6 +13,8 @@ case "state":
     await StateCommand.run(arguments: Array(arguments.dropFirst()))
 case "volume":
     await VolumeCommand.run(arguments: Array(arguments.dropFirst()))
+case "spotify":
+    await SpotifyCommand.run(arguments: Array(arguments.dropFirst()))
 default:
     print("usage: spike <command> [args]")
     print("commands:")
