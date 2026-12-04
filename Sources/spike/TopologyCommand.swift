@@ -6,12 +6,7 @@ enum TopologyCommand {
         let clock = ContinuousClock()
         let start = clock.now
 
-        var anyHost: String?
-        for await speaker in SonosDiscovery().speakers() {
-            anyHost = speaker.host
-            break
-        }
-        guard let host = anyHost else {
+        guard let host = await TopologyOutput.firstSpeakerHost() else {
             print("no speakers found")
             return
         }
@@ -19,12 +14,7 @@ enum TopologyCommand {
         do {
             let groups = try await TopologyClient().zoneGroups(host: host)
             let elapsed = clock.now - start
-            for group in groups {
-                let names = group.members.map { member in
-                    member.uuid == group.coordinatorUUID ? "\(member.roomName)*" : member.roomName
-                }
-                print("[\(group.members.count)] \(names.joined(separator: ", "))   coordinator \(group.coordinatorUUID)")
-            }
+            TopologyOutput.print(groups)
             print("\(groups.count) groups via \(host) in \(elapsed.formatted) (* = coordinator)")
         } catch {
             print("topology failed: \(error)")
