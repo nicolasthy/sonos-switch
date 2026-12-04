@@ -43,4 +43,41 @@ enum Fixtures {
     <UPnPError xmlns="urn:schemas-upnp-org:control-1-0"><errorCode>701</errorCode><errorDescription>ERROR_AV_UPNP_AVT_INVALID_TRANSITION</errorDescription></UPnPError>\
     </detail></s:Fault></s:Body></s:Envelope>
     """
+
+    static func escapeXML(_ xml: String) -> String {
+        xml
+            .replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+            .replacingOccurrences(of: "\"", with: "&quot;")
+    }
+
+    static let getVolumeResponse = """
+    <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:GetVolumeResponse xmlns:u="urn:schemas-upnp-org:service:RenderingControl:1"><CurrentVolume>29</CurrentVolume></u:GetVolumeResponse></s:Body></s:Envelope>
+    """
+
+    static let getMuteResponse = """
+    <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:GetMuteResponse xmlns:u="urn:schemas-upnp-org:service:RenderingControl:1"><CurrentMute>0</CurrentMute></u:GetMuteResponse></s:Body></s:Envelope>
+    """
+
+    static let getGroupVolumeResponse = """
+    <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:GetGroupVolumeResponse xmlns:u="urn:schemas-upnp-org:service:GroupRenderingControl:1"><CurrentVolume>13</CurrentVolume></u:GetGroupVolumeResponse></s:Body></s:Envelope>
+    """
+
+    static let getGroupMuteResponse = """
+    <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:GetGroupMuteResponse xmlns:u="urn:schemas-upnp-org:service:GroupRenderingControl:1"><CurrentMute>0</CurrentMute></u:GetGroupMuteResponse></s:Body></s:Envelope>
+    """
+
+    static let getTransportInfoStopped = """
+    <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:GetTransportInfoResponse xmlns:u="urn:schemas-upnp-org:service:AVTransport:1"><CurrentTransportState>STOPPED</CurrentTransportState><CurrentTransportStatus>OK</CurrentTransportStatus><CurrentSpeed>1</CurrentSpeed></u:GetTransportInfoResponse></s:Body></s:Envelope>
+    """
+
+    static let groupedZoneGroupStateOfRealRooms = """
+    <ZoneGroupState><ZoneGroups>\
+    <ZoneGroup Coordinator="RINCON_38420BF7C4CC01400" ID="RINCON_38420BF7C4CC01400:1213975306">\
+    <ZoneGroupMember UUID="RINCON_38420BF7C4CC01400" Location="http://192.168.1.19:1400/xml/device_description.xml" ZoneName="Séjour" Configuration="1"/>\
+    <ZoneGroupMember UUID="RINCON_000E58FDC66601400" Location="http://192.168.1.16:1400/xml/device_description.xml" ZoneName="Bureau" Configuration="1"/>\
+    </ZoneGroup>\
+    </ZoneGroups></ZoneGroupState>
+    """
 }
