@@ -24,19 +24,14 @@ enum DiscoverCommand {
             first = first ?? elapsed
             last = elapsed
             count += 1
-            print("+\(format(elapsed))  \(speaker.roomName)  \(speaker.uuid)  \(speaker.host)  \(speaker.modelName)")
+            print("+\(elapsed.formatted)  \(speaker.roomName)  \(speaker.uuid)  \(speaker.host)  \(speaker.modelName)")
         }
 
         guard let first, let last else {
             print("no speakers found in \(seconds)s")
             return
         }
-        print("\(count) speakers, first at \(format(first)), last at \(format(last))")
-    }
-
-    private static func format(_ duration: Duration) -> String {
-        let seconds = Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
-        return String(format: "%.3fs", seconds)
+        print("\(count) speakers, first at \(first.formatted), last at \(last.formatted)")
     }
 }
 
