@@ -14,9 +14,9 @@ import Testing
     #expect(items["code_challenge_method"] == "S256")
     #expect(items["code_challenge"] == "chal-_")
     #expect(items["state"] == "st")
-    #expect(items["scope"] == "user-read-playback-state user-modify-playback-state user-read-currently-playing")
+    #expect(items["scope"] == "user-read-playback-state user-modify-playback-state user-read-currently-playing user-read-private")
     #expect(url.absoluteString.contains("redirect_uri=http%3A%2F%2F127.0.0.1%3A8888%2Fcallback"))
-    #expect(url.absoluteString.contains("scope=user-read-playback-state%20user-modify-playback-state%20user-read-currently-playing"))
+    #expect(url.absoluteString.contains("scope=user-read-playback-state%20user-modify-playback-state%20user-read-currently-playing%20user-read-private"))
 }
 
 @Test func codeExchangeBodyIsFormEncoded() throws {

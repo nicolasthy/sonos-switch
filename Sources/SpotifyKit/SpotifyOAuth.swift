@@ -1,7 +1,7 @@
 import Foundation
 
 public enum SpotifyOAuth {
-    public static let scopes = ["user-read-playback-state", "user-modify-playback-state", "user-read-currently-playing"]
+    public static let scopes = ["user-read-playback-state", "user-modify-playback-state", "user-read-currently-playing", "user-read-private"]
     public static let expiryMargin: TimeInterval = 60
     public static let proactiveLead: TimeInterval = 300
 
