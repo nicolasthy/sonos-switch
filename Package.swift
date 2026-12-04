@@ -16,7 +16,7 @@ let package = Package(
         .target(name: "SpotifyKit"),
         .target(name: "Router"),
         .executableTarget(name: "SonosSwitch"),
-        .executableTarget(name: "spike"),
+        .executableTarget(name: "spike", dependencies: ["SonosKit"]),
         .testTarget(name: "SonosKitTests", dependencies: ["SonosKit"]),
         .testTarget(name: "SpotifyKitTests", dependencies: ["SpotifyKit"]),
         .testTarget(name: "RouterTests", dependencies: ["Router"]),
