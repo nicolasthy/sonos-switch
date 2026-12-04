@@ -15,8 +15,12 @@ enum SpotifyCommand {
             case "expire":
                 try await makeAuth().expireAccessToken()
                 print("access token marked expired, refresh token kept")
+            case "devices":
+                try await SpotifyDevicesOutput.devices(api: SpotifyAPI(auth: makeAuth()))
+            case "player":
+                try await SpotifyDevicesOutput.player(api: SpotifyAPI(auth: makeAuth()))
             default:
-                print("usage: spike spotify login | whoami | logout")
+                print("usage: spike spotify login | whoami | logout | devices | player")
             }
         } catch SpotifyError.notSignedIn {
             fail("not signed in, run: spike spotify login")

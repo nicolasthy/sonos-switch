@@ -4,6 +4,9 @@ public enum SpotifyError: Error, Equatable, Sendable {
     case tokenRequestFailed(status: Int, error: String)
     case malformedResponse
     case apiFailed(status: Int)
+    case rateLimited(retryAfterSeconds: Int)
+    case noActiveDevice
+    case premiumRequired
     case configMissing(path: String)
     case configInvalid(path: String, reason: String)
     case portInUse(UInt16)
@@ -26,6 +29,12 @@ extension SpotifyError: CustomStringConvertible {
             "unexpected response from Spotify"
         case .apiFailed(let status):
             "Spotify API request failed (HTTP \(status))"
+        case .rateLimited(let seconds):
+            "Spotify rate limit hit, retry in \(seconds)s"
+        case .noActiveDevice:
+            "Spotify has no active device (NO_ACTIVE_DEVICE), start playback in a Spotify app first"
+        case .premiumRequired:
+            "Spotify Premium is required for playback control (PREMIUM_REQUIRED)"
         case .configMissing(let path):
             "config not found at \(path), expected {\"spotifyClientID\":\"…\",\"spotifyRedirectPort\":8888}"
         case .configInvalid(let path, let reason):
