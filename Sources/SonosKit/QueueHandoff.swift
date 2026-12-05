@@ -20,6 +20,10 @@ public struct HandoffSource: Sendable {
     }
 }
 
+public struct BenignPauseFailure: Error, Sendable {
+    public init() {}
+}
+
 public protocol HandoffMac: Sendable {
     func readSource() async throws -> HandoffSource
     func pause() async throws
@@ -106,11 +110,11 @@ public actor QueueHandoff {
         self.sleep = sleep
     }
 
-    public func run(_ plan: HandoffPlan = .standard) async throws(HandoffFailure) -> HandoffReport {
+    public func run(_ plan: HandoffPlan = .standard, source preRead: HandoffSource? = nil) async throws(HandoffFailure) -> HandoffReport {
         let clock = ContinuousClock()
         let start = clock.now
         var timings: [(step: HandoffStep, duration: Duration)] = []
-        var source: HandoffSource?
+        var source = preRead
         var enqueued: Enqueued?
         var trackNumber = 0
         var seekedToMs = 0
@@ -207,7 +211,7 @@ public actor QueueHandoff {
         var result = StageResult()
         let parallelPause = stage.contains(.pauseMac) && stage.contains(.enqueue)
         let pauseTask: Task<Duration, any Error>? = parallelPause
-            ? Task { try await Self.timed(clock) { try await self.mac.pause() } }
+            ? Task { try await Self.timed(clock) { try await self.pauseMac() } }
             : nil
 
         do {
@@ -215,9 +219,9 @@ public actor QueueHandoff {
                 let begin = clock.now
                 switch step {
                 case .readSnapshot:
-                    result.source = try await guarded(.readSnapshot) { try await self.mac.readSource() }
+                    if source == nil { result.source = try await guarded(.readSnapshot) { try await self.mac.readSource() } }
                 case .pauseMac:
-                    if pauseTask == nil { try await guarded(.pauseMac) { try await self.mac.pause() } } else { continue }
+                    if pauseTask == nil { try await guarded(.pauseMac) { try await self.pauseMac() } } else { continue }
                 case .enqueue:
                     guard let source else { throw HandoffFailure(step: .enqueue, reason: "no snapshot") }
                     let added = try await guarded(.enqueue) { try await self.enqueue(source) }
@@ -287,6 +291,10 @@ public actor QueueHandoff {
         } catch {
             throw HandoffFailure(step: step, reason: Self.describe(error))
         }
+    }
+
+    private func pauseMac() async throws {
+        do { try await mac.pause() } catch is BenignPauseFailure {}
     }
 
     private static func timed(_ clock: ContinuousClock, _ body: @Sendable () async throws -> Void) async throws -> Duration {

@@ -7,7 +7,10 @@ struct MacHandoff: HandoffMac {
     let nowProvider: @Sendable () -> Date
 
     func readSource() async throws -> HandoffSource {
-        let snapshot = try await Self.snapshot(api: api, now: nowProvider)
+        Self.source(from: try await Self.snapshot(api: api, now: nowProvider))
+    }
+
+    static func source(from snapshot: SpotifyPlaybackSnapshot) -> HandoffSource {
         let context: HandoffContext = switch snapshot.handoffContext {
         case .playlist(let id): .playlist(id: id)
         case .album(let id): .album(id: id)
@@ -22,8 +25,14 @@ struct MacHandoff: HandoffMac {
     }
 
     func pause() async throws {
-        guard let state = try await api.playerState(), let id = state.device.id else { throw SpotifyHandoffError.nothingPlaying }
-        if state.isPlaying { try await api.pause(on: id) }
+        let state: PlayerState?
+        do { state = try await api.playerState() } catch SpotifyError.noActiveDevice { throw BenignPauseFailure() }
+        guard let state, let id = state.device.id, state.isPlaying else { throw BenignPauseFailure() }
+        do { try await api.pause(on: id) } catch SpotifyError.noActiveDevice { throw BenignPauseFailure() } catch SpotifyError.apiFailed(status: 403) { throw BenignPauseFailure() }
+    }
+
+    func currentlyPlaying() async -> Bool? {
+        (try? await api.playerState())?.isPlaying
     }
 
     static func snapshot(api: SpotifyAPI, now: @Sendable () -> Date) async throws -> SpotifyPlaybackSnapshot {

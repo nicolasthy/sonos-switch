@@ -17,12 +17,14 @@ private final class FakeMac: HandoffMac, Sendable {
     let source: HandoffSource
     let failRead: Bool
     let failPause: Bool
+    let benignPause: Bool
 
-    init(events: EventLog, source: HandoffSource, failRead: Bool = false, failPause: Bool = false) {
+    init(events: EventLog, source: HandoffSource, failRead: Bool = false, failPause: Bool = false, benignPause: Bool = false) {
         self.events = events
         self.source = source
         self.failRead = failRead
         self.failPause = failPause
+        self.benignPause = benignPause
     }
 
     func readSource() async throws -> HandoffSource {
@@ -35,6 +37,7 @@ private final class FakeMac: HandoffMac, Sendable {
         events.add("mac.pause.start")
         try await Task.sleep(for: .milliseconds(40))
         events.add("mac.pause.end")
+        if benignPause { throw BenignPauseFailure() }
         if failPause { throw SOAPError.malformedResponse }
     }
 }
@@ -53,6 +56,8 @@ private final class FakeQueueSpeaker: Sendable {
     let failAction: String?
     let faultCode: String
     private let added = Mutex(0)
+    private let seekTargets = Mutex<[String]>([])
+    var timeSeeks: [String] { seekTargets.withLock { $0 } }
 
     init(events: EventLog, existing: Int = 0, expanded: [String] = [], failAction: String? = nil, faultCode: String = "800") {
         self.events = events
@@ -70,6 +75,7 @@ private final class FakeQueueSpeaker: Sendable {
             var label = action
             if action == "Seek" { label += body.contains("TRACK_NR") ? ".track" : ".time" }
             events.add("soap.\(label)")
+            if label == "Seek.time", let target = body.firstMatch(of: /<Target>([^<]*)</)?.1 { seekTargets.withLock { $0.append(String(target)) } }
             if failAction == "soap.\(label)" { return (Data(fault().utf8), 500) }
             return (Data(Fixtures.soapResponse(action: action, service: SonosService.avTransport.urn, body: responseBody(action: action, body: body)).utf8), 200)
         }
@@ -106,11 +112,14 @@ private func source(context: HandoffContext, playing: Bool = true, track: String
 
 private struct Rig {
     let events = EventLog()
-    func handoff(_ source: HandoffSource, speaker: FakeQueueSpeaker, failRead: Bool = false, failPause: Bool = false) -> QueueHandoff {
+    func handoff(
+        _ source: HandoffSource, speaker: FakeQueueSpeaker, failRead: Bool = false, failPause: Bool = false, benignPause: Bool = false,
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) -> QueueHandoff {
         QueueHandoff(
             soap: speaker.client(),
-            mac: FakeMac(events: events, source: source, failRead: failRead, failPause: failPause),
-            host: "h", uuid: "RINCON_X", account: account
+            mac: FakeMac(events: events, source: source, failRead: failRead, failPause: failPause, benignPause: benignPause),
+            host: "h", uuid: "RINCON_X", account: account, now: now
         )
     }
 }
@@ -245,6 +254,59 @@ private struct Rig {
         } catch {
             #expect(error.reason.contains("UPnP 800"))
         }
+    }
+
+    @Test func suppliedPlayingSnapshotSurvivesMacReportingPausedAfterFailedPrivateAttempt() async throws {
+        let rig = Rig()
+        let speaker = FakeQueueSpeaker(events: rig.events, expanded: ["T3"])
+        let origin = Date(timeIntervalSince1970: 1_000)
+        let upFront = HandoffSource(trackID: "T3", context: .playlist(id: "P"), isPlaying: true, position: { 60_000 + Int($0.timeIntervalSince(origin) * 1000) })
+        let pausedNow = source(context: .playlist(id: "P"), playing: false)
+        let handoff = rig.handoff(pausedNow, speaker: speaker, now: { origin.addingTimeInterval(5) })
+        let report = try await handoff.run(source: upFront)
+
+        #expect(!rig.events.all.contains("mac.read"))
+        #expect(report.played)
+        #expect(rig.events.all.contains("soap.Play"))
+        #expect(speaker.timeSeeks == ["0:01:05"])
+    }
+
+    @Test func ownReadAfterMacWasPausedByFailedAttemptSkipsPlay() async throws {
+        let rig = Rig()
+        let speaker = FakeQueueSpeaker(events: rig.events, expanded: ["T3"])
+        let report = try await rig.handoff(source(context: .playlist(id: "P"), playing: false), speaker: speaker).run()
+        #expect(rig.events.all.contains("mac.read"))
+        #expect(!report.played)
+        #expect(!rig.events.all.contains("soap.Play"))
+    }
+
+    @Test func suppliedPausedSnapshotHandsOffPausedWithoutPlayEvenIfMacPlaysNow() async throws {
+        let rig = Rig()
+        let speaker = FakeQueueSpeaker(events: rig.events, expanded: ["T3"])
+        let upFront = source(context: .playlist(id: "P"), playing: false)
+        let report = try await rig.handoff(source(context: .playlist(id: "P")), speaker: speaker).run(source: upFront)
+        #expect(!report.played)
+        #expect(!rig.events.all.contains("soap.Play"))
+        #expect(!rig.events.all.contains("mac.read"))
+        #expect(speaker.timeSeeks == ["1:02:05"])
+    }
+
+    @Test func withoutSuppliedSnapshotItReadsItsOwnAndPlays() async throws {
+        let rig = Rig()
+        let speaker = FakeQueueSpeaker(events: rig.events, expanded: ["T3"])
+        let report = try await rig.handoff(source(context: .playlist(id: "P")), speaker: speaker).run()
+        #expect(rig.events.all.first == "mac.read")
+        #expect(report.played)
+        #expect(rig.events.all.contains("soap.Play"))
+    }
+
+    @Test func benignPauseFailureDoesNotAbortTheHandoff() async throws {
+        let rig = Rig()
+        let speaker = FakeQueueSpeaker(events: rig.events, expanded: ["T3"])
+        let report = try await rig.handoff(source(context: .playlist(id: "P")), speaker: speaker, benignPause: true).run()
+        #expect(report.played)
+        #expect(rig.events.all.contains("soap.Play"))
+        #expect(report.timings.map(\.step).contains(.pauseMac))
     }
 
     @Test func relTimeFormatsHoursAndParsesBack() {

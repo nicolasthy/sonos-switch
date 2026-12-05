@@ -2,6 +2,7 @@ import Foundation
 import Router
 import SonosKit
 import SpotifyKit
+import Synchronization
 
 enum FallbackCommand {
     static let defaultLatencyMs = 2000
@@ -48,7 +49,14 @@ enum FallbackCommand {
             spclientHost: value(of: "--spclient-host", in: arguments)
         )
         let handoff = QueueHandoff(mac: mac, host: target.host, uuid: target.uuid, account: account, latencyCompensationMs: latencyMs)
-        let router = MacToSonosHandoff(connect: connect, queue: { try await handoff.run() })
+        let source = MacHandoff.source(from: snapshot)
+        let privateFailed = Mutex(false)
+        let router = MacToSonosHandoff(connect: connect, queue: {
+            if privateFailed.withLock({ $0 }), let playing = await mac.currentlyPlaying(), playing != snapshot.isPlaying {
+                print("note: the failed private attempt left the Mac \(playing ? "playing" : "paused")")
+            }
+            return try await handoff.run(source: source)
+        })
         let first = await router.strategyToTry(for: route)
         print("strategy: \(first == .privateConnect ? "connect (private, restore_paused \(restore.rawValue))" : "queue")\(route == .auto && first == .sonosQueue ? " (no web token configured)" : "")")
         if first == .privateConnect {
@@ -63,6 +71,7 @@ enum FallbackCommand {
         let outcome: MacToSonosResult<HandoffReport>
         do {
             outcome = try await router.run(route: route) { reason in
+                privateFailed.withLock { $0 = true }
                 print("private route failed: \(reason)")
                 print("falling back to the Sonos queue")
             }
